@@ -14,7 +14,7 @@ if (($_GET['action'] ?? '') === 'customer_search') {
     $likeEsc = str_replace("'", "''", $like);
     $idCond = ctype_digit($q) ? " OR customers_id = " . (int)$q : '';
     $sql = "SELECT customers_id, customers_firstname, customers_lastname, customers_email_address, customers_telephone
-            FROM customers
+            FROM " . TABLE_CUSTOMERS . "
             WHERE customers_firstname LIKE '$likeEsc' ESCAPE '\\\\'
                OR customers_lastname LIKE '$likeEsc' ESCAPE '\\\\'
                OR CONCAT(customers_firstname, ' ', customers_lastname) LIKE '$likeEsc' ESCAPE '\\\\'
@@ -83,7 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         JnsHouseCreditManager::setSetting('interest_rate_bp',(string)max(0,(int)round(((float)($_POST['interest_rate']??0))*100)));
         JnsHouseCreditManager::setSetting('late_fee_cents',(string)JnsHouseCreditManager::cents($_POST['late_fee']??'0'));
         JnsHouseCreditManager::setSetting('statement_cycle_days',(string)max(1,(int)($_POST['statement_cycle_days']??30)));
-        JnsHouseCreditManager::audit('settings_update','settings',0,['interest_rate_bp'=>JnsHouseCreditManager::setting('interest_rate_bp'),'late_fee_cents'=>JnsHouseCreditManager::setting('late_fee_cents')]);
+        JnsHouseCreditManager::setSetting('near_limit_email_enabled', !empty($_POST['near_limit_email_enabled']) ? '1' : '0');
+        JnsHouseCreditManager::setSetting('near_limit_threshold_percent',(string)max(1,min(100,(int)($_POST['near_limit_threshold_percent']??80))));
+        JnsHouseCreditManager::setSetting('near_limit_email_store_copy', !empty($_POST['near_limit_email_store_copy']) ? '1' : '0');
+        JnsHouseCreditManager::audit('settings_update','settings',0,['interest_rate_bp'=>JnsHouseCreditManager::setting('interest_rate_bp'),'late_fee_cents'=>JnsHouseCreditManager::setting('late_fee_cents'),'near_limit_email_enabled'=>JnsHouseCreditManager::setting('near_limit_email_enabled'),'near_limit_threshold_percent'=>JnsHouseCreditManager::setting('near_limit_threshold_percent')]);
         $messageStack->add_session('Settings saved.','success');
         zen_redirect(hc_url('settings'));
     }
@@ -211,6 +214,10 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 <small>Default $0 — no late fee.</small></p>
 <p><label>Statement cycle days <input type="number" name="statement_cycle_days" value="<?php echo (int)JnsHouseCreditManager::setting('statement_cycle_days','30'); ?>"></label>
 <small>Informational. Customers may pay down anytime; payments free credit immediately.</small></p>
+<p><label><input type="checkbox" name="near_limit_email_enabled" value="1"<?php echo JnsHouseCreditManager::setting('near_limit_email_enabled','1')!=='0'?' checked':''; ?>> Email customer when near their limit</label>
+<label>at <input type="number" name="near_limit_threshold_percent" value="<?php echo (int)JnsHouseCreditManager::setting('near_limit_threshold_percent','80'); ?>" min="1" max="100" style="width:70px"> % of limit</label>
+<small>Sent once when a charge first crosses that percentage (online, POS, phone, or manual charge), showing balance, limit, and amount still available. It re-arms after a payment brings them back below it — no reminder on every charge.</small></p>
+<p><label><input type="checkbox" name="near_limit_email_store_copy" value="1"<?php echo JnsHouseCreditManager::setting('near_limit_email_store_copy','0')==='1'?' checked':''; ?>> Also send a copy to the store email address</label></p>
 <button type="submit" class="btn btn-primary">Save settings</button></form>
 
 <?php } elseif ($view === 'audit') { ?>
