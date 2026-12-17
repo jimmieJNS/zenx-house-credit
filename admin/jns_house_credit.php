@@ -14,7 +14,7 @@ if (($_GET['action'] ?? '') === 'customer_search') {
     $likeEsc = str_replace("'", "''", $like);
     $idCond = ctype_digit($q) ? " OR customers_id = " . (int)$q : '';
     $sql = "SELECT customers_id, customers_firstname, customers_lastname, customers_email_address, customers_telephone
-            FROM " . TABLE_CUSTOMERS . "
+            FROM customers
             WHERE customers_firstname LIKE '$likeEsc' ESCAPE '\\\\'
                OR customers_lastname LIKE '$likeEsc' ESCAPE '\\\\'
                OR CONCAT(customers_firstname, ' ', customers_lastname) LIKE '$likeEsc' ESCAPE '\\\\'

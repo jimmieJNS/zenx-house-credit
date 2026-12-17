@@ -70,7 +70,6 @@ class jns_house_credit
             $totalCents = (int)round(((float)$order->info['total']) * 100);
             if ($totalCents > $s['available']) {
                 // Still show it (so staff/customer sees why), confirmation declines.
-                $this->title .= ' — over limit';
             }
         }
     }
@@ -85,7 +84,7 @@ class jns_house_credit
             . ' limit &middot; ' . JnsHouseCreditManager::money($s['available']) . ' available';
         return [
             'id' => $this->code,
-            'module' => $this->title,
+            'module' => (defined('DIR_FS_CATALOG') && is_file(DIR_FS_CATALOG . 'zc_plugins/JnsHouseCredit/v1.0.0/catalog/includes/templates/default/images/house-credit-badge.svg') ? '<img src="zc_plugins/JnsHouseCredit/v1.0.0/catalog/includes/templates/default/images/house-credit-badge.svg" alt="House Credit" style="height:28px;width:auto;vertical-align:middle"> ' : '') . $this->title,
             'fields' => [['title' => $detail, 'field' => '']],
         ];
     }
