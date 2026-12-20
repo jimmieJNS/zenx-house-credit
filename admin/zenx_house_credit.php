@@ -2,8 +2,8 @@
 /** zenX House Credit — admin. Per-customer limit, hard cutoff, ledger, audit. */
 require 'includes/application_top.php';
 global $db, $messageStack;
-require_once dirname(__DIR__) . '/admin/includes/classes/JnsHouseCreditManager.php';
-JnsHouseCreditManager::ensureSchema();
+require_once dirname(__DIR__) . '/admin/includes/classes/ZenxHouseCreditManager.php';
+ZenxHouseCreditManager::ensureSchema();
 
 // Customer search (typeahead): name / email / phone / customer ID.
 if (($_GET['action'] ?? '') === 'customer_search') {
@@ -42,9 +42,9 @@ function hc_e($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function hc_token(){ global $messageStack;
     if (!isset($_POST['securityToken']) || !hash_equals((string)($_SESSION['securityToken']??''),(string)$_POST['securityToken'])) {
         $messageStack->add_session('Security token mismatch. Please try again.','error');
-        zen_redirect(zen_href_link(FILENAME_JNS_HOUSE_CREDIT));
+        zen_redirect(zen_href_link(FILENAME_ZENX_HOUSE_CREDIT));
     } }
-function hc_url($view,$extra=''){ return zen_href_link(FILENAME_JNS_HOUSE_CREDIT,'view='.$view.($extra?'&'.$extra:'')); }
+function hc_url($view,$extra=''){ return zen_href_link(FILENAME_ZENX_HOUSE_CREDIT,'view='.$view.($extra?'&'.$extra:'')); }
 $view = (string)($_GET['view'] ?? 'accounts');
 $tokenField = zen_draw_hidden_field('securityToken', $_SESSION['securityToken'] ?? '');
 $adminName = (string)($_SESSION['admin_name'] ?? 'admin');
@@ -53,46 +53,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     hc_token();
     $action = (string)($_POST['action'] ?? '');
     if ($action === 'save_account') {
-        [$id,$err] = JnsHouseCreditManager::upsertAccount((int)($_POST['customers_id']??0),
-            JnsHouseCreditManager::cents($_POST['credit_limit']??'0'),
+        [$id,$err] = ZenxHouseCreditManager::upsertAccount((int)($_POST['customers_id']??0),
+            ZenxHouseCreditManager::cents($_POST['credit_limit']??'0'),
             (string)($_POST['status']??'active'), (int)($_POST['terms_days']??30), (string)($_POST['notes']??''));
         $messageStack->add_session($err ?: 'House credit account saved.', $err ? 'error' : 'success');
         zen_redirect(hc_url('accounts'));
     }
     if ($action === 'record_payment' || $action === 'manual_charge') {
         $cid = (int)($_POST['customers_id']??0);
-        $amt = JnsHouseCreditManager::cents($_POST['amount']??'0');
+        $amt = ZenxHouseCreditManager::cents($_POST['amount']??'0');
         $channel = in_array($_POST['channel']??'', ['pos','online','phone','admin'], true) ? $_POST['channel'] : 'admin';
         $memo = (string)($_POST['memo']??'');
         if ($action === 'record_payment') {
-            [$id,$err] = JnsHouseCreditManager::payment($cid,$amt,$channel,$memo,$adminName);
+            [$id,$err] = ZenxHouseCreditManager::payment($cid,$amt,$channel,$memo,$adminName);
             $msg = $err ?: 'Payment recorded — credit freed.';
         } else {
-            [$id,$err] = JnsHouseCreditManager::charge($cid,$amt,$channel,null,$memo,$adminName);
+            [$id,$err] = ZenxHouseCreditManager::charge($cid,$amt,$channel,null,$memo,$adminName);
             $msg = $err ?: 'Charge recorded.';
         }
         $messageStack->add_session($msg, $err ? 'error' : 'success');
         zen_redirect(hc_url('account','customers_id='.$cid));
     }
     if ($action === 'void_entry') {
-        [$id,$err] = JnsHouseCreditManager::voidEntry((int)($_POST['entry_id']??0),(string)($_POST['reason']??''),$adminName);
+        [$id,$err] = ZenxHouseCreditManager::voidEntry((int)($_POST['entry_id']??0),(string)($_POST['reason']??''),$adminName);
         $messageStack->add_session($err ?: 'Entry voided.', $err ? 'error' : 'success');
         zen_redirect(hc_url('account','customers_id='.(int)($_POST['customers_id']??0)));
     }
     if ($action === 'save_settings') {
-        JnsHouseCreditManager::setSetting('interest_rate_bp',(string)max(0,(int)round(((float)($_POST['interest_rate']??0))*100)));
-        JnsHouseCreditManager::setSetting('late_fee_cents',(string)JnsHouseCreditManager::cents($_POST['late_fee']??'0'));
-        JnsHouseCreditManager::setSetting('statement_cycle_days',(string)max(1,(int)($_POST['statement_cycle_days']??30)));
-        JnsHouseCreditManager::setSetting('near_limit_email_enabled', !empty($_POST['near_limit_email_enabled']) ? '1' : '0');
-        JnsHouseCreditManager::setSetting('near_limit_threshold_percent',(string)max(1,min(100,(int)($_POST['near_limit_threshold_percent']??80))));
-        JnsHouseCreditManager::setSetting('near_limit_email_store_copy', !empty($_POST['near_limit_email_store_copy']) ? '1' : '0');
-        JnsHouseCreditManager::audit('settings_update','settings',0,['interest_rate_bp'=>JnsHouseCreditManager::setting('interest_rate_bp'),'late_fee_cents'=>JnsHouseCreditManager::setting('late_fee_cents'),'near_limit_email_enabled'=>JnsHouseCreditManager::setting('near_limit_email_enabled'),'near_limit_threshold_percent'=>JnsHouseCreditManager::setting('near_limit_threshold_percent')]);
+        ZenxHouseCreditManager::setSetting('interest_rate_bp',(string)max(0,(int)round(((float)($_POST['interest_rate']??0))*100)));
+        ZenxHouseCreditManager::setSetting('late_fee_cents',(string)ZenxHouseCreditManager::cents($_POST['late_fee']??'0'));
+        ZenxHouseCreditManager::setSetting('statement_cycle_days',(string)max(1,(int)($_POST['statement_cycle_days']??30)));
+        ZenxHouseCreditManager::setSetting('near_limit_email_enabled', !empty($_POST['near_limit_email_enabled']) ? '1' : '0');
+        ZenxHouseCreditManager::setSetting('near_limit_threshold_percent',(string)max(1,min(100,(int)($_POST['near_limit_threshold_percent']??80))));
+        ZenxHouseCreditManager::setSetting('near_limit_email_store_copy', !empty($_POST['near_limit_email_store_copy']) ? '1' : '0');
+        ZenxHouseCreditManager::audit('settings_update','settings',0,['interest_rate_bp'=>ZenxHouseCreditManager::setting('interest_rate_bp'),'late_fee_cents'=>ZenxHouseCreditManager::setting('late_fee_cents'),'near_limit_email_enabled'=>ZenxHouseCreditManager::setting('near_limit_email_enabled'),'near_limit_threshold_percent'=>ZenxHouseCreditManager::setting('near_limit_threshold_percent')]);
         $messageStack->add_session('Settings saved.','success');
         zen_redirect(hc_url('settings'));
     }
 }
 
-$accounts = JnsHouseCreditManager::accountsWithBalances();
+$accounts = ZenxHouseCreditManager::accountsWithBalances();
 $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents'];
 ?>
 <!doctype html>
@@ -111,9 +111,9 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 <a class="btn btn-default" href="<?php echo hc_url('settings'); ?>">Settings</a>
 <a class="btn btn-default" href="<?php echo hc_url('audit'); ?>">Audit Log</a>
 </p>
-<p>Total owed across all house accounts: <strong><?php echo JnsHouseCreditManager::money($totalOwed); ?></strong>
-&middot; Pay down anytime &middot; Interest <?php echo number_format(((int)JnsHouseCreditManager::setting('interest_rate_bp','0'))/100,2); ?>%
-&middot; Late fee <?php echo JnsHouseCreditManager::money((int)JnsHouseCreditManager::setting('late_fee_cents','0')); ?></p>
+<p>Total owed across all house accounts: <strong><?php echo ZenxHouseCreditManager::money($totalOwed); ?></strong>
+&middot; Pay down anytime &middot; Interest <?php echo number_format(((int)ZenxHouseCreditManager::setting('interest_rate_bp','0'))/100,2); ?>%
+&middot; Late fee <?php echo ZenxHouseCreditManager::money((int)ZenxHouseCreditManager::setting('late_fee_cents','0')); ?></p>
 
 <?php if ($view === 'accounts') { ?>
 <h2>Accounts</h2>
@@ -123,9 +123,9 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 <tr<?php echo ((int)$a['balance_cents'] >= (int)$a['credit_limit_cents'] && (int)$a['credit_limit_cents']>0) ? ' class="danger"' : ''; ?>>
 <td><?php echo hc_e(trim($a['customers_firstname'].' '.$a['customers_lastname'])); ?><br><small><?php echo hc_e($a['customers_email_address']); ?> (#<?php echo (int)$a['customers_id']; ?>)</small></td>
 <td><?php echo hc_e(ucfirst($a['status'])); ?></td>
-<td><?php echo JnsHouseCreditManager::money((int)$a['credit_limit_cents']); ?></td>
-<td><?php echo JnsHouseCreditManager::money((int)$a['balance_cents']); ?></td>
-<td><?php echo JnsHouseCreditManager::money($avail); ?></td>
+<td><?php echo ZenxHouseCreditManager::money((int)$a['credit_limit_cents']); ?></td>
+<td><?php echo ZenxHouseCreditManager::money((int)$a['balance_cents']); ?></td>
+<td><?php echo ZenxHouseCreditManager::money($avail); ?></td>
 <td>Net <?php echo (int)$a['terms_days']; ?></td>
 <td><a href="<?php echo hc_url('account','customers_id='.(int)$a['customers_id']); ?>">Open</a></td>
 </tr>
@@ -134,7 +134,7 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 </table>
 
 <h2>Add / update account</h2>
-<?php echo zen_draw_form('hc_account', FILENAME_JNS_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','save_account'); ?>
+<?php echo zen_draw_form('hc_account', FILENAME_ZENX_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','save_account'); ?>
 <p><span class="hc-cust-search"><label>Customer search
 <input type="text" id="hc_customer_search" placeholder="Type name, email, phone, or ID…" autocomplete="off" style="min-width:300px"></label>
 <input type="hidden" name="customers_id" id="hc_customers_id" value="">
@@ -150,26 +150,26 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 
 <?php } elseif ($view === 'account') {
     $cid = (int)($_GET['customers_id'] ?? 0);
-    $s = JnsHouseCreditManager::summary($cid);
+    $s = ZenxHouseCreditManager::summary($cid);
     if (!$s['account']) { echo '<p>No house credit account for this customer.</p>'; }
     else {
-        $ledger = JnsHouseCreditManager::ledger((int)$s['account']['account_id']);
+        $ledger = ZenxHouseCreditManager::ledger((int)$s['account']['account_id']);
 ?>
-<h2><?php echo hc_e(JnsHouseCreditManager::customerName($cid)); ?> (#<?php echo $cid; ?>)</h2>
-<p><strong>Balance owed:</strong> <?php echo JnsHouseCreditManager::money($s['balance']); ?>
-&middot; <strong>Limit:</strong> <?php echo JnsHouseCreditManager::money($s['limit']); ?>
-&middot; <strong>Available:</strong> <?php echo JnsHouseCreditManager::money($s['available']); ?>
+<h2><?php echo hc_e(ZenxHouseCreditManager::customerName($cid)); ?> (#<?php echo $cid; ?>)</h2>
+<p><strong>Balance owed:</strong> <?php echo ZenxHouseCreditManager::money($s['balance']); ?>
+&middot; <strong>Limit:</strong> <?php echo ZenxHouseCreditManager::money($s['limit']); ?>
+&middot; <strong>Available:</strong> <?php echo ZenxHouseCreditManager::money($s['available']); ?>
 &middot; <strong>Status:</strong> <?php echo hc_e(ucfirst($s['account']['status'])); ?></p>
 
 <h3>Record payment (frees credit)</h3>
-<?php echo zen_draw_form('hc_pay', FILENAME_JNS_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','record_payment'); echo zen_draw_hidden_field('customers_id',$cid); ?>
+<?php echo zen_draw_form('hc_pay', FILENAME_ZENX_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','record_payment'); echo zen_draw_hidden_field('customers_id',$cid); ?>
 <p><label>Amount $ <input type="text" name="amount" required></label>
 <label>Channel <select name="channel"><option value="admin">In store / admin</option><option value="phone">Phone</option><option value="pos">POS</option></select></label>
 <label>Memo <input type="text" name="memo" placeholder="Cash / check # / card"></label>
 <button type="submit" class="btn btn-primary">Record payment</button></p></form>
 
 <h3>Manual charge (phone / admin)</h3>
-<?php echo zen_draw_form('hc_charge', FILENAME_JNS_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','manual_charge'); echo zen_draw_hidden_field('customers_id',$cid); ?>
+<?php echo zen_draw_form('hc_charge', FILENAME_ZENX_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','manual_charge'); echo zen_draw_hidden_field('customers_id',$cid); ?>
 <p><label>Amount $ <input type="text" name="amount" required></label>
 <label>Channel <select name="channel"><option value="phone">Phone</option><option value="admin">Admin</option><option value="pos">POS</option></select></label>
 <label>Memo <input type="text" name="memo"></label>
@@ -177,7 +177,7 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 <p><small>Hard cutoff applies: a charge past the limit is declined.</small></p>
 
 <h3>Change limit / status</h3>
-<?php echo zen_draw_form('hc_limit', FILENAME_JNS_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','save_account'); echo zen_draw_hidden_field('customers_id',$cid); ?>
+<?php echo zen_draw_form('hc_limit', FILENAME_ZENX_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','save_account'); echo zen_draw_hidden_field('customers_id',$cid); ?>
 <p><label>Credit limit $ <input type="text" name="credit_limit" value="<?php echo number_format($s['limit']/100,2,'.',''); ?>"></label>
 <label>Status <select name="status"><option value="active"<?php echo $s['active']?' selected':''; ?>>Active</option><option value="frozen"<?php echo !$s['active']?' selected':''; ?>>Frozen</option></select></label>
 <label>Terms days <input type="number" name="terms_days" value="<?php echo (int)$s['account']['terms_days']; ?>"></label>
@@ -195,9 +195,9 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 <td><?php echo $e['order_id'] ? '#'.(int)$e['order_id'] : ''; ?></td>
 <td><?php echo hc_e($e['memo']); ?></td>
 <td><?php echo hc_e($e['created_by']); ?></td>
-<td><?php echo JnsHouseCreditManager::money((int)$e['amount_cents']); ?></td>
+<td><?php echo ZenxHouseCreditManager::money((int)$e['amount_cents']); ?></td>
 <td><?php if ($e['entry_type']!=='void') { ?>
-<?php echo zen_draw_form('hc_void_'.$e['entry_id'], FILENAME_JNS_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','void_entry'); echo zen_draw_hidden_field('entry_id',(int)$e['entry_id']); echo zen_draw_hidden_field('customers_id',$cid); ?>
+<?php echo zen_draw_form('hc_void_'.$e['entry_id'], FILENAME_ZENX_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','void_entry'); echo zen_draw_hidden_field('entry_id',(int)$e['entry_id']); echo zen_draw_hidden_field('customers_id',$cid); ?>
 <input type="text" name="reason" placeholder="Void reason" required> <button type="submit" class="btn btn-xs btn-danger">Void</button></form>
 <?php } ?></td>
 </tr>
@@ -207,24 +207,24 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
 
 <?php } elseif ($view === 'settings') { ?>
 <h2>Settings</h2>
-<?php echo zen_draw_form('hc_settings', FILENAME_JNS_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','save_settings'); ?>
-<p><label>Interest rate % <input type="text" name="interest_rate" value="<?php echo number_format(((int)JnsHouseCreditManager::setting('interest_rate_bp','0'))/100,2,'.',''); ?>"></label>
+<?php echo zen_draw_form('hc_settings', FILENAME_ZENX_HOUSE_CREDIT, '', 'post'); echo $tokenField; echo zen_draw_hidden_field('action','save_settings'); ?>
+<p><label>Interest rate % <input type="text" name="interest_rate" value="<?php echo number_format(((int)ZenxHouseCreditManager::setting('interest_rate_bp','0'))/100,2,'.',''); ?>"></label>
 <small>Default 0 — no interest. Stored for statements; interest is not auto-charged in v1.0.0.</small></p>
-<p><label>Late fee $ <input type="text" name="late_fee" value="<?php echo number_format(((int)JnsHouseCreditManager::setting('late_fee_cents','0'))/100,2,'.',''); ?>"></label>
+<p><label>Late fee $ <input type="text" name="late_fee" value="<?php echo number_format(((int)ZenxHouseCreditManager::setting('late_fee_cents','0'))/100,2,'.',''); ?>"></label>
 <small>Default $0 — no late fee.</small></p>
-<p><label>Statement cycle days <input type="number" name="statement_cycle_days" value="<?php echo (int)JnsHouseCreditManager::setting('statement_cycle_days','30'); ?>"></label>
+<p><label>Statement cycle days <input type="number" name="statement_cycle_days" value="<?php echo (int)ZenxHouseCreditManager::setting('statement_cycle_days','30'); ?>"></label>
 <small>Informational. Customers may pay down anytime; payments free credit immediately.</small></p>
-<p><label><input type="checkbox" name="near_limit_email_enabled" value="1"<?php echo JnsHouseCreditManager::setting('near_limit_email_enabled','1')!=='0'?' checked':''; ?>> Email customer when near their limit</label>
-<label>at <input type="number" name="near_limit_threshold_percent" value="<?php echo (int)JnsHouseCreditManager::setting('near_limit_threshold_percent','80'); ?>" min="1" max="100" style="width:70px"> % of limit</label>
+<p><label><input type="checkbox" name="near_limit_email_enabled" value="1"<?php echo ZenxHouseCreditManager::setting('near_limit_email_enabled','1')!=='0'?' checked':''; ?>> Email customer when near their limit</label>
+<label>at <input type="number" name="near_limit_threshold_percent" value="<?php echo (int)ZenxHouseCreditManager::setting('near_limit_threshold_percent','80'); ?>" min="1" max="100" style="width:70px"> % of limit</label>
 <small>Sent once when a charge first crosses that percentage (online, POS, phone, or manual charge), showing balance, limit, and amount still available. It re-arms after a payment brings them back below it — no reminder on every charge.</small></p>
-<p><label><input type="checkbox" name="near_limit_email_store_copy" value="1"<?php echo JnsHouseCreditManager::setting('near_limit_email_store_copy','0')==='1'?' checked':''; ?>> Also send a copy to the store email address</label></p>
+<p><label><input type="checkbox" name="near_limit_email_store_copy" value="1"<?php echo ZenxHouseCreditManager::setting('near_limit_email_store_copy','0')==='1'?' checked':''; ?>> Also send a copy to the store email address</label></p>
 <button type="submit" class="btn btn-primary">Save settings</button></form>
 
 <?php } elseif ($view === 'audit') { ?>
 <h2>Audit Log</h2>
 <table class="table table-striped">
 <tr><th>When</th><th>Who</th><th>Action</th><th>Entity</th><th>Detail</th></tr>
-<?php foreach (JnsHouseCreditManager::auditRows() as $r) { ?>
+<?php foreach (ZenxHouseCreditManager::auditRows() as $r) { ?>
 <tr><td><?php echo hc_e($r['created_at']); ?></td><td><?php echo hc_e($r['admin_name']); ?></td>
 <td><?php echo hc_e($r['action']); ?></td><td><?php echo hc_e($r['entity_type'].' #'.$r['entity_id']); ?></td>
 <td><small><?php echo hc_e($r['detail']); ?></small></td></tr>
@@ -270,7 +270,7 @@ $totalOwed = 0; foreach ($accounts as $a) $totalOwed += (int)$a['balance_cents']
     if(q.length<2){hide();return;}
     results.innerHTML='<li>Searching\u2026</li>'; results.style.display='block';
     timer=setTimeout(function(){
-      var url=window.location.pathname+'?cmd=jns_house_credit&action=customer_search&q='+encodeURIComponent(q);
+      var url=window.location.pathname+'?cmd=zenx_house_credit&action=customer_search&q='+encodeURIComponent(q);
       fetch(url,{credentials:'same-origin',headers:{'Accept':'application/json'}})
         .then(function(r){return r.json();})
         .then(function(data){items=Array.isArray(data)?data:[];active=items.length?0:-1;render();})

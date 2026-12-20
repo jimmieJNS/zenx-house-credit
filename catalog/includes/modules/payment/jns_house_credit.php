@@ -32,7 +32,7 @@ class jns_house_credit
         } elseif ($this->loadManager()) {
             // Auto-set house-account orders to 'On Account' even if the
             // Set Order Status setting was left at the default (0).
-            $onAccountId = JnsHouseCreditManager::orderStatusId();
+            $onAccountId = ZenxHouseCreditManager::orderStatusId();
             if ($onAccountId > 0) $this->order_status = $onAccountId;
         }
         if (is_object($order)) $this->update_status();
@@ -40,11 +40,11 @@ class jns_house_credit
 
     private function loadManager(): bool
     {
-        if (!class_exists('JnsHouseCreditManager')) {
-            $f = dirname(__DIR__, 2) . '/classes/JnsHouseCreditManager.php';
+        if (!class_exists('ZenxHouseCreditManager')) {
+            $f = dirname(__DIR__, 2) . '/classes/ZenxHouseCreditManager.php';
             if (is_file($f)) require_once $f;
         }
-        return class_exists('JnsHouseCreditManager');
+        return class_exists('ZenxHouseCreditManager');
     }
 
     private function customerSummary()
@@ -53,8 +53,8 @@ class jns_house_credit
         $this->summary = ['account'=>null,'limit'=>0,'balance'=>0,'available'=>0,'active'=>false];
         $cid = (int)($_SESSION['customer_id'] ?? 0);
         if ($cid > 0 && $this->loadManager()) {
-            JnsHouseCreditManager::ensureSchema();
-            $this->summary = JnsHouseCreditManager::summary($cid);
+            ZenxHouseCreditManager::ensureSchema();
+            $this->summary = ZenxHouseCreditManager::summary($cid);
         }
         return $this->summary;
     }
@@ -79,12 +79,16 @@ class jns_house_credit
     function selection()
     {
         $s = $this->customerSummary();
-        $detail = 'Balance ' . JnsHouseCreditManager::money($s['balance'])
-            . ' of ' . JnsHouseCreditManager::money($s['limit'])
-            . ' limit &middot; ' . JnsHouseCreditManager::money($s['available']) . ' available';
+        $detail = 'Balance ' . ZenxHouseCreditManager::money($s['balance'])
+            . ' of ' . ZenxHouseCreditManager::money($s['limit'])
+            . ' limit &middot; ' . ZenxHouseCreditManager::money($s['available']) . ' available';
+        $badgeFiles = defined('DIR_FS_CATALOG') ? glob(DIR_FS_CATALOG . 'zc_plugins/ZenxHouseCredit/*/catalog/includes/templates/default/images/house-credit-badge.svg') : [];
+        sort($badgeFiles);
+        $badgeRel = $badgeFiles ? substr(end($badgeFiles), strlen(DIR_FS_CATALOG)) : '';
+        $badgeImg = $badgeRel !== '' ? '<img src="' . $badgeRel . '" alt="House Credit" style="height:28px;width:auto;vertical-align:middle"> ' : '';
         return [
             'id' => $this->code,
-            'module' => (defined('DIR_FS_CATALOG') && is_file(DIR_FS_CATALOG . 'zc_plugins/JnsHouseCredit/v1.0.0/catalog/includes/templates/default/images/house-credit-badge.svg') ? '<img src="zc_plugins/JnsHouseCredit/v1.0.0/catalog/includes/templates/default/images/house-credit-badge.svg" alt="House Credit" style="height:28px;width:auto;vertical-align:middle"> ' : '') . $this->title,
+            'module' => $badgeImg . $this->title,
             'fields' => [['title' => $detail, 'field' => '']],
         ];
     }
@@ -94,9 +98,9 @@ class jns_house_credit
     function confirmation()
     {
         $s = $this->customerSummary();
-        return ['title' => 'Charge to house account &middot; Balance ' . JnsHouseCreditManager::money($s['balance'])
-            . ' / Limit ' . JnsHouseCreditManager::money($s['limit'])
-            . ' / Available ' . JnsHouseCreditManager::money($s['available'])];
+        return ['title' => 'Charge to house account &middot; Balance ' . ZenxHouseCreditManager::money($s['balance'])
+            . ' / Limit ' . ZenxHouseCreditManager::money($s['limit'])
+            . ' / Available ' . ZenxHouseCreditManager::money($s['available'])];
     }
 
     function process_button() { return false; }
@@ -107,10 +111,10 @@ class jns_house_credit
         $cid = (int)($_SESSION['customer_id'] ?? 0);
         $totalCents = (int)round(((float)($order->info['total'] ?? 0)) * 100);
         if (!$this->loadManager()) return false;
-        JnsHouseCreditManager::ensureSchema();
-        [$ok, $reason] = JnsHouseCreditManager::canCharge($cid, $totalCents);
+        ZenxHouseCreditManager::ensureSchema();
+        [$ok, $reason] = ZenxHouseCreditManager::canCharge($cid, $totalCents);
         if (!$ok) {
-            JnsHouseCreditManager::audit('charge_declined', 'customer', $cid,
+            ZenxHouseCreditManager::audit('charge_declined', 'customer', $cid,
                 ['amount_cents' => $totalCents, 'reason' => $reason, 'channel' => isset($_SESSION['POStoken']) ? 'pos' : 'online']);
             $msg = 'House account: ' . $reason . ' Please choose another payment method or pay the balance down.';
             // Ajax checkouts (e.g. a POS register) cannot follow a redirect to
@@ -134,9 +138,9 @@ class jns_house_credit
         $cid = (int)($_SESSION['customer_id'] ?? 0);
         $totalCents = (int)round(((float)($order->info['total'] ?? 0)) * 100);
         if (!$this->loadManager() || $cid <= 0 || $totalCents <= 0) return false;
-        JnsHouseCreditManager::ensureSchema();
+        ZenxHouseCreditManager::ensureSchema();
         $channel = isset($_SESSION['POStoken']) ? 'pos' : 'online';
-        JnsHouseCreditManager::charge($cid, $totalCents, $channel, $insert_id ? (int)$insert_id : null,
+        ZenxHouseCreditManager::charge($cid, $totalCents, $channel, $insert_id ? (int)$insert_id : null,
             'Order #' . (int)$insert_id, $channel === 'pos' ? 'POS' : 'online checkout');
         return false;
     }
@@ -163,8 +167,8 @@ class jns_house_credit
         }
         $onAccountId = 0;
         if ($this->loadManager()) {
-            JnsHouseCreditManager::ensureSchema();
-            $onAccountId = JnsHouseCreditManager::ensureOrderStatus();
+            ZenxHouseCreditManager::ensureSchema();
+            $onAccountId = ZenxHouseCreditManager::ensureOrderStatus();
         }
         $db->Execute("insert into " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, set_function, date_added) values ('Enable House Credit', 'MODULE_PAYMENT_JNS_HOUSE_CREDIT_STATUS', 'False', 'Allow approved customers to charge to their house account? Starts OFF until you turn it on.', '6', '1', 'zen_cfg_select_option(array(\\'True\\', \\'False\\'), ', now())");
         $db->Execute("insert into " . TABLE_CONFIGURATION . " (configuration_title, configuration_key, configuration_value, configuration_description, configuration_group_id, sort_order, date_added) values ('Sort order of display.', 'MODULE_PAYMENT_JNS_HOUSE_CREDIT_SORT_ORDER', '0', 'Sort order of display. Lowest is displayed first.', '6', '0', now())");

@@ -13,10 +13,14 @@ Per-customer house credit ("on account") for Zen Cart 2.2.x, encapsulated plugin
 - Money in integer cents
 
 ## Install
-Copy `JnsHouseCredit/v1.0.0/` into `zc_plugins/`, install in Admin > Modules > Plugin Manager,
+Copy `ZenxHouseCredit/v1.0.3/` into `zc_plugins/`, install in Admin > Modules > Plugin Manager,
 then install the **Charge to House Account** payment module in Admin > Modules > Payment.
 The payment module starts **OFF** — turn it on when you are ready to take house-account charges.
-Manage accounts in Admin > Tools > House Credit.
+Manage accounts in Admin > Tools > zenX House Credit.
 
 ## License
 Licensed under the **GNU General Public License v2.0**. See [LICENSE](LICENSE).
+
+## Rename note (v1.0.2)
+
+This plugin was renamed from `JnsHouseCredit` to `ZenxHouseCredit` in v1.0.2: folder, classes, constants, functions, admin page key, CSS/JS/session and language names now use the zenX name. Install v1.0.2 from the Plugin Manager (install or upgrade); the installer migrates the legacy plugin registration, version history, admin page/profile access and any stored set_function references. After verifying, delete the old `JnsHouseCredit` folder. The payment module code (`jns_house_credit`), its `MODULE_PAYMENT_JNS_HOUSE_CREDIT_*` configuration keys, tables, accounts and ledger are preserved untouched (zenX-named alias constants dual-read the settings). The account page is `index.php?main_page=zenx_house_credit`; the legacy `jns_house_credit` page still works. Legacy admin page key `toolsJnsHouseCredit` is migrated to `toolsZenxHouseCredit`.
